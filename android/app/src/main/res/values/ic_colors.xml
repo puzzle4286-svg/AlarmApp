@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_bg_flat">#FF00897B</color>
-    <color name="ic_bg_neon">#FF000000</color>
-    <!-- Rec. 709 grey of #00897B -->
-    <color name="ic_bg_grayscale">#FF6B6B6B</color>
-    <color name="splash_bg">#FF0E1514</color>
+    <!-- Launcher icon background, all styles (the clock colour changes per style). -->
+    <color name="ic_bg">#FF000000</color>
+    <color name="splash_bg">#FF121318</color>
 </resources>

@@ -15,7 +15,7 @@ class AppSettings extends ChangeNotifier {
       _accent = _byName(
         AccentPalette.values,
         _prefs.getString('accent'),
-        AccentPalette.teal,
+        AccentPalette.indigo,
       ),
       _style = _byName(
         AppStyle.values,
