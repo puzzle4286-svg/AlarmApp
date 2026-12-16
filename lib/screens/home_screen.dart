@@ -1,10 +1,8 @@
 import 'dart:async';
 
-import 'package:alarm/alarm.dart';
-import 'package:alarm/utils/alarm_set.dart';
 import 'package:flutter/material.dart';
 
-import '../alarm_service.dart';
+import '../native_alarms.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -13,24 +11,51 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
-  List<AlarmSettings> _alarms = [];
-  StreamSubscription<AlarmSet>? _sub;
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  List<AlarmEntry> _alarms = [];
+  RingState? _ring;
+  StreamSubscription<RingState>? _sub;
 
   @override
   void initState() {
     super.initState();
-    _sub = Alarm.scheduled.listen((set) {
-      final list = set.alarms.toList()
-        ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
-      if (mounted) setState(() => _alarms = list);
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+    _sub = NativeAlarms.ringState.listen((s) {
+      final changed = s.active != (_ring?.active ?? false);
+      setState(() => _ring = s);
+      if (changed) _refresh(); // a fired alarm leaves the list
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
     super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final list = await NativeAlarms.list();
+    if (mounted) setState(() => _alarms = list);
+  }
+
+  Future<void> _add(DateTime at, Duration motion) async {
+    try {
+      await NativeAlarms.add(at, motion);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not set alarm: $e')));
+      }
+    }
+    await _refresh();
   }
 
   Future<void> _addAlarm() async {
@@ -44,60 +69,61 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (_) => const _MotionDurationDialog(),
     );
     if (motion == null) return;
-    await AlarmService.schedule(
-      at: AlarmService.nextOccurrence(time.hour, time.minute),
-      motion: motion,
-    );
+    await _add(NativeAlarms.nextOccurrence(time.hour, time.minute), motion);
   }
-
-  Future<void> _quickTest() => AlarmService.schedule(
-    at: DateTime.now().add(const Duration(seconds: 10)),
-    motion: const Duration(seconds: 15),
-  );
 
   @override
   Widget build(BuildContext context) {
+    final ring = _ring;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Alarms'),
         actions: [
           IconButton(
-            tooltip: 'Test alarm in 10 s (15 s of motion)',
+            tooltip: 'Test alarm in 10 s (30 s of motion)',
             icon: const Icon(Icons.science_outlined),
-            onPressed: _quickTest,
+            onPressed: () => _add(
+              DateTime.now().add(const Duration(seconds: 10)),
+              const Duration(seconds: 30),
+            ),
           ),
         ],
       ),
-      body: _alarms.isEmpty
-          ? const Center(child: Text('No alarms. Tap + to add one.'))
-          : ListView.builder(
-              itemCount: _alarms.length,
-              itemBuilder: (context, i) {
-                final a = _alarms[i];
-                final t = TimeOfDay.fromDateTime(a.dateTime);
-                return Dismissible(
-                  key: ValueKey(a.id),
-                  direction: DismissDirection.endToStart,
-                  background: Container(
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 24),
-                    child: const Icon(Icons.delete_outline),
-                  ),
-                  onDismissed: (_) => Alarm.stop(a.id),
-                  child: ListTile(
-                    leading: const Icon(Icons.alarm),
-                    title: Text(
-                      t.format(context),
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    subtitle: Text(
-                      '${_fmtDate(a.dateTime)} · move for ${_fmtDuration(AlarmService.motionFor(a))}',
-                    ),
-                  ),
-                );
-              },
+      body: ListView(
+        children: [
+          if (ring != null && ring.active) _RingCard(ring),
+          if (_alarms.isEmpty && !(ring?.active ?? false))
+            const Padding(
+              padding: EdgeInsets.only(top: 120),
+              child: Center(child: Text('No alarms. Tap + to add one.')),
             ),
+          for (final a in _alarms)
+            Dismissible(
+              key: ValueKey(a.id),
+              direction: DismissDirection.endToStart,
+              background: Container(
+                color: Theme.of(context).colorScheme.errorContainer,
+                alignment: Alignment.centerRight,
+                padding: const EdgeInsets.only(right: 24),
+                child: const Icon(Icons.delete_outline),
+              ),
+              onDismissed: (_) async {
+                setState(() => _alarms.remove(a));
+                await NativeAlarms.cancel(a.id);
+              },
+              child: ListTile(
+                leading: const Icon(Icons.alarm),
+                title: Text(
+                  TimeOfDay.fromDateTime(a.time).format(context),
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                subtitle: Text(
+                  '${_fmtDate(a.time)} · move for ${fmtDuration(a.motion)}',
+                ),
+              ),
+            ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: _addAlarm,
         tooltip: 'Add alarm',
@@ -108,16 +134,74 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _fmtDate(DateTime d) {
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final day = DateTime(d.year, d.month, d.day);
-    final diff = day.difference(today).inDays;
+    final diff = DateTime(
+      d.year,
+      d.month,
+      d.day,
+    ).difference(DateTime(now.year, now.month, now.day)).inDays;
     if (diff == 0) return 'Today';
     if (diff == 1) return 'Tomorrow';
     return '${d.day}.${d.month}.';
   }
 }
 
-String _fmtDuration(Duration d) {
+class _RingCard extends StatelessWidget {
+  const _RingCard(this.s);
+
+  final RingState s;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final secs = (s.remaining.inMilliseconds / 1000).ceil();
+    final left = '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}';
+    return Card(
+      margin: const EdgeInsets.all(16),
+      color: s.moving ? scheme.primaryContainer : scheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  s.moving ? Icons.directions_walk : Icons.notifications_active,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    s.moving ? 'Moving · silent' : 'Still · ringing',
+                    style: text.titleMedium,
+                  ),
+                ),
+                Text(left, style: text.headlineMedium),
+              ],
+            ),
+            const SizedBox(height: 12),
+            LinearProgressIndicator(value: s.fraction),
+            const SizedBox(height: 8),
+            Text(
+              s.moving
+                  ? 'Countdown running. Stop and the alarm rings again.'
+                  : 'Countdown paused. Move the phone to silence the alarm.',
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'accel ${s.accel.toStringAsFixed(2)} · gyro ${s.gyro.toStringAsFixed(2)} · '
+              'hw ${s.hw} (stationary ${s.hasStationary ? '✓' : '✗'}, '
+              'motion ${s.hasMotion ? '✓' : '✗'})',
+              style: text.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String fmtDuration(Duration d) {
   if (d.inMinutes == 0) return '${d.inSeconds} s';
   final s = d.inSeconds % 60;
   return s == 0 ? '${d.inMinutes} min' : '${d.inMinutes} min $s s';
@@ -150,7 +234,7 @@ class _MotionDurationDialogState extends State<_MotionDurationDialog> {
         children: [
           for (final d in _options)
             ChoiceChip(
-              label: Text(_fmtDuration(d)),
+              label: Text(fmtDuration(d)),
               selected: d == _selected,
               onSelected: (_) => setState(() => _selected = d),
             ),
