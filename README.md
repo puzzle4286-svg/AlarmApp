@@ -1,4 +1,4 @@
-# AlarmApp
+# Unsnooze Me
 
 An Android alarm clock (Flutter) that you can only turn off by **keeping your phone moving** for a set time — e.g. walk around for 5 minutes.
 

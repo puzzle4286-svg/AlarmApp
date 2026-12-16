@@ -155,7 +155,7 @@ class SettingsScreen extends StatelessWidget {
             const ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.info_outline),
-              title: Text('AlarmApp'),
+              title: Text('Unsnooze Me'),
               subtitle: Text(
                 'Version $appVersion\nAll data is stored only on this device.',
               ),

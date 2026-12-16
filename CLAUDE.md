@@ -1,4 +1,4 @@
-# AlarmApp
+# Unsnooze Me
 
 Flutter (Android-only) alarm MVP: an alarm can only be turned off by keeping the phone in continuous motion for a per-alarm duration.
 

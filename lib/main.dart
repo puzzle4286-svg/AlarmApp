@@ -10,14 +10,14 @@ import 'screens/alarms_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = await AppSettings.load();
-  runApp(AlarmApp(settings: settings));
+  runApp(UnsnoozeMeApp(settings: settings));
   if (await Permission.notification.isDenied) {
     await Permission.notification.request();
   }
 }
 
-class AlarmApp extends StatelessWidget {
-  const AlarmApp({super.key, required this.settings});
+class UnsnoozeMeApp extends StatelessWidget {
+  const UnsnoozeMeApp({super.key, required this.settings});
 
   final AppSettings settings;
 
@@ -35,7 +35,7 @@ class AlarmApp extends StatelessWidget {
         // The ringing notification's bar follows the app's theme colour.
         NativeAlarms.setNotificationColor(theme.colorScheme.primary).ignore();
         return MaterialApp(
-          title: 'AlarmApp',
+          title: 'Unsnooze Me',
           debugShowCheckedModeBanner: false,
           theme: theme,
           scrollBehavior: const MaterialScrollBehavior().copyWith(

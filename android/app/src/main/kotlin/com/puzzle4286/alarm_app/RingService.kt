@@ -199,7 +199,7 @@ class RingService : Service(), SensorEventListener {
             ?.also { sensors.requestTriggerSensor(motionListener, it) }
 
         wakeLock = (getSystemService(POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AlarmApp:ring")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "UnsnoozeMe:ring")
             .apply { acquire(3 * 60 * 60 * 1000L) }
 
         vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

@@ -151,7 +151,7 @@ class _AlarmsScreenState extends State<AlarmsScreen>
     final ring = _ring;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Alarms'),
+        title: const Text('Unsnooze Me'),
         actions: [
           IconButton(
             tooltip: 'Settings',

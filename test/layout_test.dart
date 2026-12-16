@@ -60,7 +60,7 @@ void main() {
       addTearDown(tester.view.reset);
 
       final settings = await AppSettings.load();
-      await tester.pumpWidget(AlarmApp(settings: settings));
+      await tester.pumpWidget(UnsnoozeMeApp(settings: settings));
       for (var i = 0; i < 5; i++) {
         await tester.runAsync(() => Future<void>.delayed(Duration.zero));
         await tester.pump(const Duration(milliseconds: 50));
