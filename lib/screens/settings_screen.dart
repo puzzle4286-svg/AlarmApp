@@ -5,10 +5,10 @@ import '../alarms/native_alarms.dart';
 import '../app/settings.dart';
 import '../app/theme/theme.dart';
 
-const appVersion = '0.2.0';
+const appVersion = '0.3.0';
 
-class SettingsTab extends StatelessWidget {
-  const SettingsTab({super.key, required this.settings});
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key, required this.settings});
 
   final AppSettings settings;
 

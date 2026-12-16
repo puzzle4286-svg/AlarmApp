@@ -4,7 +4,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import 'app/settings.dart';
 import 'app/theme/theme.dart';
-import 'screens/shell.dart';
+import 'screens/alarms_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,7 +42,7 @@ class AlarmApp extends StatelessWidget {
               ? null
               : (context, child) =>
                     ColorFiltered(colorFilter: filter, child: child),
-          home: Shell(settings: settings),
+          home: AlarmsScreen(settings: settings),
         );
       },
     );

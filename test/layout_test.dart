@@ -66,11 +66,18 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
-      expect(find.text('Still · alarm ringing'), findsOneWidget);
-      expect(find.text('Add alarm'), findsOneWidget);
+      expect(find.text('Work · Still · alarm ringing'), findsOneWidget);
+      expect(find.byTooltip('Add alarm'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('Settings'));
+      // Expand the first card and check its rows fit.
+      await tester.tap(find.byTooltip('Expand').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Gradually increase volume'), findsOneWidget);
+      expect(find.text('Move for 10m'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Appearance'), findsOneWidget);
       expect(tester.takeException(), isNull);
