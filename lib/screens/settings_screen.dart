@@ -7,7 +7,7 @@ import '../app/settings.dart';
 import '../app/theme/theme.dart';
 import 'expandable_wrap.dart';
 
-const appVersion = '0.3.0';
+const appVersion = '0.4.0';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.settings});
