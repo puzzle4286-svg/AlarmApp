@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../alarms/alarm.dart';
 import '../alarms/native_alarms.dart';
 import '../app/settings.dart';
 import '../app/theme/theme.dart';
+import 'expandable_wrap.dart';
 
 const appVersion = '0.3.0';
 
@@ -30,6 +32,10 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListenableBuilder(
@@ -69,10 +75,19 @@ class SettingsScreen extends StatelessWidget {
             SegmentedButton<AppStyle>(
               showSelectedIcon: false,
               segments: const [
-                ButtonSegment(value: AppStyle.flat, label: Text('Flat')),
-                ButtonSegment(value: AppStyle.neon, label: Text('Neon')),
+                ButtonSegment(
+                  value: AppStyle.flat,
+                  icon: Icon(Icons.square_outlined),
+                  label: Text('Flat'),
+                ),
+                ButtonSegment(
+                  value: AppStyle.neon,
+                  icon: Icon(Icons.auto_awesome_outlined),
+                  label: Text('Neon'),
+                ),
                 ButtonSegment(
                   value: AppStyle.grayscale,
+                  icon: Icon(Icons.gradient),
                   label: Text('Grayscale'),
                 ),
               ],
@@ -82,8 +97,47 @@ class SettingsScreen extends StatelessWidget {
                 NativeAlarms.setLauncherIcon(s.first.name).ignore();
               },
             ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'The app icon follows the style. It changes after you leave '
+                'the app.',
+                style: muted,
+              ),
+            ),
             const SizedBox(height: 16),
-            _AccentChooser(settings: settings),
+            ExpandableWrap(
+              label: 'Accent',
+              // Same look as the Appearance and Style subheadings.
+              labelStyle: theme.textTheme.titleSmall?.copyWith(
+                fontStyle: FontStyle.italic,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              itemExtent: 56,
+              selectedIndex: AccentPalette.values.indexOf(settings.accent),
+              children: [
+                for (final a in AccentPalette.values)
+                  _AccentSwatch(
+                    accent: a,
+                    selected: a == settings.accent,
+                    onTap: () {
+                      if (a != settings.accent) {
+                        HapticFeedback.selectionClick();
+                      }
+                      settings.accent = a;
+                    },
+                  ),
+              ],
+            ),
+            if (settings.style.colourless)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Accent colors have no effect with Grayscale. Your choice '
+                  'is kept for Flat and Neon.',
+                  style: muted,
+                ),
+              ),
             const SizedBox(height: 24),
             const SettingsHeading('Alarms'),
             const SizedBox(height: 12),
@@ -114,96 +168,9 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// Collapsible chooser of accent swatches (UI guide §7): closed shows one
-/// row containing the selected accent; tapping the label opens all.
-class _AccentChooser extends StatefulWidget {
-  const _AccentChooser({required this.settings});
-
-  final AppSettings settings;
-
-  @override
-  State<_AccentChooser> createState() => _AccentChooserState();
-}
-
-class _AccentChooserState extends State<_AccentChooser> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.settings;
-    return LayoutBuilder(
-      builder: (context, box) {
-        const itemWidth = 64.0; // 48 swatch + spacing
-        final perRow = (box.maxWidth / itemWidth).floor().clamp(
-          1,
-          AccentPalette.values.length,
-        );
-        var shown = AccentPalette.values.toList();
-        if (!_open) {
-          shown = shown.take(perRow).toList();
-          if (!shown.contains(s.accent)) shown[perRow - 1] = s.accent;
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              expanded: _open,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => setState(() => _open = !_open),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    children: [
-                      const SettingsSubheading('Accent'),
-                      const SizedBox(width: 4),
-                      AnimatedRotation(
-                        turns: _open ? 0.25 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOut,
-                        child: const Icon(Icons.chevron_right),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (s.style.colourless)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  'Accent colors have no effect with Grayscale. Your choice '
-                  'is kept for Flat and Neon.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-            const SizedBox(height: 8),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              alignment: Alignment.topLeft,
-              child: Wrap(
-                spacing: 16,
-                runSpacing: 12,
-                children: [
-                  for (final a in shown)
-                    _Swatch(
-                      accent: a,
-                      selected: a == s.accent,
-                      onTap: () => s.accent = a,
-                    ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _Swatch extends StatelessWidget {
-  const _Swatch({
+/// 48 px accent circle with its name underneath (as in Pomodice).
+class _AccentSwatch extends StatelessWidget {
+  const _AccentSwatch({
     required this.accent,
     required this.selected,
     required this.onTap,
@@ -215,44 +182,43 @@ class _Swatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Color(accent.seed);
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final c = Color(accent.seed);
     return Semantics(
       button: true,
       selected: selected,
-      label: accent.label,
+      label: '${accent.label} accent',
       excludeSemantics: true,
-      child: Tooltip(
-        message: accent.label,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 48,
-            child: Column(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: color,
-                    shape: BoxShape.circle,
-                    border: selected
-                        ? Border.all(color: scheme.onSurface, width: 3)
-                        : null,
-                  ),
-                  child: selected
-                      ? const Icon(Icons.check, color: Colors.white)
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: SizedBox(
+          width: 56,
+          child: Column(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: c,
+                  shape: BoxShape.circle,
+                  border: selected
+                      ? Border.all(color: theme.colorScheme.onSurface, width: 3)
                       : null,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  accent.label,
-                  style: Theme.of(context).textTheme.labelSmall,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
+                child: selected ? Icon(Icons.check, color: onColor(c)) : null,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                accent.label,
+                style: theme.textTheme.labelSmall,
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+              ),
+            ],
           ),
         ),
       ),

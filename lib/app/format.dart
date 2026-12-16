@@ -4,7 +4,7 @@ library;
 /// Live clock: `0:05:09`.
 String fmtLive(Duration d) {
   final s = d.inSeconds < 0 ? 0 : d.inSeconds;
-  final h = s ~/ 3600;
+  final h = (s ~/ 3600).toString().padLeft(2, '0');
   final m = (s ~/ 60 % 60).toString().padLeft(2, '0');
   final sec = (s % 60).toString().padLeft(2, '0');
   return '$h:$m:$sec';
@@ -18,6 +18,7 @@ String fmtTotal(Duration d) {
     if (d.inDays % 7 > 0) '${d.inDays % 7}d',
     if (d.inHours % 24 > 0) '${d.inHours % 24}h',
     if (d.inMinutes % 60 > 0) '${d.inMinutes % 60}m',
+    if (d.inSeconds % 60 > 0) '${d.inSeconds % 60}s',
   ];
   return parts.join(' ');
 }

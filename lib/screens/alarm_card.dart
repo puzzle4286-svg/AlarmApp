@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../alarms/alarm.dart';
 import '../alarms/native_alarms.dart';
 import '../app/format.dart';
+import '../app/theme/theme.dart';
 import 'dialogs.dart';
 
 const _tabular = [FontFeature.tabularFigures()];
@@ -81,10 +82,33 @@ class AlarmCard extends StatelessWidget {
 
     final timeText = Text(
       TimeOfDay(hour: alarm.hour, minute: alarm.minute).format(context),
-      style: text.displayMedium?.copyWith(
-        fontWeight: FontWeight.w500,
+      // Big and light, like the stock Clock.
+      style: text.displayLarge?.copyWith(
+        fontWeight: FontWeight.w400,
         color: on ? scheme.onSurface : scheme.onSurfaceVariant,
         fontFeatures: _tabular,
+        // Neon: switched-on times glow like a tube in the accent.
+        shadows: on ? Neon.textGlow(context, scheme.primary) : null,
+      ),
+    );
+
+    final chevron = IconButton(
+      tooltip: expanded ? 'Collapse' : 'Expand',
+      onPressed: onExpand,
+      iconSize: 20,
+      style: IconButton.styleFrom(
+        backgroundColor: scheme.surfaceContainerHighest,
+        foregroundColor: scheme.onSurfaceVariant,
+        minimumSize: const Size(32, 32),
+        fixedSize: const Size(32, 32),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.padded,
+      ),
+      icon: AnimatedRotation(
+        turns: expanded ? 0.5 : 0,
+        duration: _anim,
+        curve: Curves.easeOut,
+        child: const Icon(Icons.expand_more),
       ),
     );
 
@@ -105,48 +129,52 @@ class AlarmCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Label row (expanded) or label caption (collapsed) + chevron.
-                Row(
-                  children: [
-                    Expanded(
-                      child: expanded
-                          ? _Row(
-                              icon: Icons.label_outline,
-                              title: alarm.label.isEmpty
-                                  ? 'Add label'
-                                  : alarm.label,
-                              muted: alarm.label.isEmpty,
-                              onTap: () => _pickLabel(context),
-                            )
-                          : Text(
-                              alarm.label,
-                              style: text.titleSmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                // Collapsed without a label: no label line, so the card is
+                // shorter and the chevron sits beside the time (as in Clock).
+                if (!expanded && alarm.label.isEmpty)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: timeText),
+                      chevron,
+                    ],
+                  )
+                else ...[
+                  // Label row (expanded) or label caption (collapsed).
+                  Row(
+                    children: [
+                      Expanded(
+                        child: expanded
+                            ? _Row(
+                                icon: Icons.label_outline,
+                                title: alarm.label.isEmpty
+                                    ? 'Add label'
+                                    : alarm.label,
+                                muted: alarm.label.isEmpty,
+                                onTap: () => _pickLabel(context),
+                              )
+                            : Text(
+                                alarm.label,
+                                style: text.titleSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                    ),
-                    IconButton.filledTonal(
-                      tooltip: expanded ? 'Collapse' : 'Expand',
-                      onPressed: onExpand,
-                      icon: AnimatedRotation(
-                        turns: expanded ? 0.5 : 0,
-                        duration: _anim,
-                        curve: Curves.easeOut,
-                        child: const Icon(Icons.expand_more),
                       ),
-                    ),
-                  ],
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: expanded
-                      ? InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => _pickTime(context),
-                          child: timeText,
-                        )
-                      : timeText,
-                ),
+                      chevron,
+                    ],
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: expanded
+                        ? InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => _pickTime(context),
+                            child: timeText,
+                          )
+                        : timeText,
+                  ),
+                ],
                 Row(
                   children: [
                     Expanded(
@@ -162,9 +190,12 @@ class AlarmCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Switch(
-                      value: on,
-                      onChanged: (v) => onChanged(alarm.copyWith(enabled: v)),
+                    _GlowSwitch(
+                      glow: on && Neon.of(context),
+                      child: Switch(
+                        value: on,
+                        onChanged: (v) => onChanged(alarm.copyWith(enabled: v)),
+                      ),
                     ),
                   ],
                 ),
@@ -207,6 +238,7 @@ class AlarmCard extends StatelessWidget {
                     onTap: () =>
                         onChanged(alarm.copyWith(vibrate: !alarm.vibrate)),
                     trailing: Checkbox(
+                      shape: const CircleBorder(),
                       value: alarm.vibrate,
                       onChanged: (v) => onChanged(alarm.copyWith(vibrate: v)),
                     ),
@@ -217,6 +249,7 @@ class AlarmCard extends StatelessWidget {
                     onTap: () =>
                         onChanged(alarm.copyWith(crescendo: !alarm.crescendo)),
                     trailing: Checkbox(
+                      shape: const CircleBorder(),
                       value: alarm.crescendo,
                       onChanged: (v) => onChanged(alarm.copyWith(crescendo: v)),
                     ),
@@ -319,6 +352,9 @@ class _DayOption extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: selected ? scheme.primary : null,
+              boxShadow: selected
+                  ? Neon.boxGlow(context, scheme.primary, strength: 0.6)
+                  : null,
               border: Border.all(
                 color: selected ? scheme.primary : scheme.outline,
                 width: 1.5,
@@ -334,6 +370,35 @@ class _DayOption extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Puts a soft accent glow behind a switch's track (Neon only).
+class _GlowSwitch extends StatelessWidget {
+  const _GlowSwitch({required this.glow, required this.child});
+
+  final bool glow;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!glow) return child;
+    final color = Theme.of(context).colorScheme.primary;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        // The M3 switch track is 52 × 32.
+        Container(
+          width: 52,
+          height: 32,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: Neon.boxGlowFor(color, strength: 0.6),
+          ),
+        ),
+        child,
+      ],
     );
   }
 }

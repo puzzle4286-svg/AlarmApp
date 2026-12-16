@@ -21,7 +21,7 @@ All alarm logic is native Kotlin (`android/app/src/main/kotlin/com/puzzle4286/al
 Flutter (`lib/`) is UI only, following the user's UI guide (house theme in `lib/app/theme/theme.dart`, settings in `lib/app/settings.dart`) with the deviations in `DECISIONS.md` (Google-Clock-style layout):
 - `screens/alarms_screen.dart` — the main screen: AppBar with Settings icon, ringing status card, volume-off card, alarm cards, large centred + (time picker → new expanded card).
 - `screens/alarm_card.dart` — expandable alarm card; each setting is a row (label, time, switch, weekdays, move-for duration, sound, vibrate, gradual volume, delete). Changes save immediately.
-- `screens/dialogs.dart` — pop-ups: movement duration (h/m/s wheels), label, delete confirmation.
+- `screens/dialogs.dart` — pop-ups: movement duration (h/m/s text boxes), label, delete confirmation.
 - `screens/settings_screen.dart` — Appearance/Style/Accent, test alarm, About.
 
 ## Rules

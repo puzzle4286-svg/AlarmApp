@@ -59,6 +59,12 @@ class MainActivity : FlutterActivity() {
                                 am.getStreamMaxVolume(AudioManager.STREAM_ALARM),
                         )
                     }
+                    "setNotificationColor" -> {
+                        getSharedPreferences(RingService.UI_PREFS, MODE_PRIVATE).edit()
+                            .putInt(RingService.UI_ACCENT, (call.argument<Number>("argb")!!).toInt())
+                            .apply()
+                        result.success(null)
+                    }
                     "setLauncherIcon" -> {
                         // Applied in onStop: swapping while visible can close the app.
                         pendingIcon = call.argument<String>("style")
@@ -117,7 +123,14 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun ringtoneTitle(uri: String): String {
-        if (uri.isEmpty()) return "Default"
+        if (uri.isEmpty()) {
+            // Name the phone's default alarm sound, as the stock Clock does.
+            val name = runCatching {
+                RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
+                    ?.let { RingtoneManager.getRingtone(this, it)?.getTitle(this) }
+            }.getOrNull()
+            return if (name.isNullOrBlank()) "Default" else "Default ($name)"
+        }
         return runCatching { RingtoneManager.getRingtone(this, Uri.parse(uri))?.getTitle(this) }
             .getOrNull() ?: "Unknown sound"
     }

@@ -4,13 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('fmtLive', () {
-    expect(fmtLive(const Duration(minutes: 5, seconds: 9)), '0:05:09');
-    expect(fmtLive(const Duration(hours: 1, seconds: 1)), '1:00:01');
+    expect(fmtLive(const Duration(minutes: 5, seconds: 9)), '00:05:09');
+    expect(fmtLive(const Duration(hours: 1, seconds: 1)), '01:00:01');
   });
 
   test('fmtTotal drops zero units', () {
     expect(fmtTotal(const Duration(seconds: 45)), '45s');
     expect(fmtTotal(const Duration(minutes: 10)), '10m');
+    expect(
+      fmtTotal(const Duration(hours: 1, minutes: 2, seconds: 3)),
+      '1h 2m 3s',
+    );
     expect(fmtTotal(const Duration(hours: 2, minutes: 42)), '2h 42m');
     expect(fmtTotal(const Duration(days: 10, hours: 4)), '1w 3d 4h');
   });

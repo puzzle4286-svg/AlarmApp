@@ -66,7 +66,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
-      expect(find.text('Work · Still · alarm ringing'), findsOneWidget);
+      expect(find.text('Work · 00:05:00'), findsOneWidget);
       expect(find.byTooltip('Add alarm'), findsOneWidget);
       expect(tester.takeException(), isNull);
 

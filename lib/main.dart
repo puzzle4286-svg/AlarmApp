@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'alarms/native_alarms.dart';
 import 'app/settings.dart';
 import 'app/theme/theme.dart';
 import 'screens/alarms_screen.dart';
@@ -26,14 +27,17 @@ class AlarmApp extends StatelessWidget {
       listenable: settings,
       builder: (context, _) {
         final filter = styleFilter(settings.style);
+        final theme = buildTheme(
+          settings.appearance,
+          settings.accent,
+          style: settings.style,
+        );
+        // The ringing notification's bar follows the app's theme colour.
+        NativeAlarms.setNotificationColor(theme.colorScheme.primary).ignore();
         return MaterialApp(
           title: 'AlarmApp',
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(
-            settings.appearance,
-            settings.accent,
-            style: settings.style,
-          ),
+          theme: theme,
           scrollBehavior: const MaterialScrollBehavior().copyWith(
             overscroll: false,
             dragDevices: PointerDeviceKind.values.toSet(),

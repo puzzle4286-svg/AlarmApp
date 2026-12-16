@@ -165,10 +165,21 @@ class _AlarmsScreenState extends State<AlarmsScreen>
         ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: FloatingActionButton.large(
-        tooltip: 'Add alarm',
-        onPressed: _create,
-        child: const Icon(Icons.add),
+      floatingActionButton: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: Neon.boxGlow(
+            context,
+            Theme.of(context).colorScheme.primary,
+            strength: 0.8,
+          ),
+        ),
+        child: FloatingActionButton.large(
+          tooltip: 'Add alarm',
+          shape: const CircleBorder(),
+          onPressed: _create,
+          child: const Icon(Icons.add),
+        ),
       ),
       body: SafeArea(
         top: false,
@@ -209,7 +220,8 @@ class _AlarmsScreenState extends State<AlarmsScreen>
   }
 }
 
-/// Live status while an alarm rings: the biggest thing on screen.
+/// Live status while an alarm rings, matching the notification:
+/// "Name · 00:05:00", what to do, and a bar that fills as you move.
 class _RingCard extends StatelessWidget {
   const _RingCard(this.r);
 
@@ -220,58 +232,79 @@ class _RingCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final text = theme.textTheme;
-    final state = r.moving
-        ? 'Moving · alarm silent'
-        : r.inCall
-        ? 'Still · beeping (you are on a call)'
-        : 'Still · alarm ringing';
-    final muted = text.bodySmall?.copyWith(
-      color: scheme.onSurfaceVariant,
-      fontFeatures: _tabular,
-    );
-    return Card(
+    final name = r.label.isEmpty ? 'Alarm' : r.label;
+    final neon = Neon.of(context);
+    return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      color: scheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              r.label.isEmpty ? state : '${r.label} · $state',
-              style: text.titleMedium,
-            ),
-            Text(
-              fmtLive(r.remaining),
-              style: text.displayMedium?.copyWith(
-                fontWeight: FontWeight.w500,
-                color: scheme.primary,
-                fontFeatures: _tabular,
-                shadows: Neon.textGlow(context, scheme.primary),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: Neon.boxGlow(context, scheme.primary, strength: 0.7),
+      ),
+      child: Card(
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: neon
+              ? BorderSide(color: scheme.primary, width: 1.5)
+              : BorderSide.none,
+        ),
+        color: scheme.primaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$name · ${fmtLive(r.remaining)}',
+                style: text.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onPrimaryContainer,
+                  fontFeatures: _tabular,
+                  shadows: Neon.textGlow(context, scheme.primary),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(value: r.fraction, minHeight: 8),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${fmtTotal(r.moved)} of ${fmtTotal(r.target)} · '
-              '${(r.fraction * 100).floor()}% · '
-              '${r.moving ? 'countdown running' : 'countdown paused'}',
-              style: muted,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Sensors: accel ${r.accel.toStringAsFixed(2)} · gyro '
-              '${r.gyro.toStringAsFixed(2)} · hardware ${r.hw} '
-              '(still ${r.hasStationary ? 'yes' : 'no'}, motion '
-              '${r.hasMotion ? 'yes' : 'no'})',
-              style: muted,
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                r.moving
+                    ? 'Stop and the alarm will ring again.'
+                    : 'Move to silence the alarm.',
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Stack(
+                children: [
+                  // Neon: the filled part of the bar glows.
+                  if (neon && r.fraction > 0)
+                    Positioned.fill(
+                      child: FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: r.fraction.clamp(0.0, 1.0),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(4),
+                            boxShadow: Neon.boxGlowFor(
+                              scheme.primary,
+                              strength: 0.6,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: r.fraction,
+                      minHeight: 8,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

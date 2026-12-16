@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.ColorStateList
 import android.content.pm.ServiceInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -33,6 +34,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
+import android.widget.RemoteViews
 
 /** How one ringing alarm behaves. */
 data class RingConfig(
@@ -75,6 +77,8 @@ class RingService : Service(), SensorEventListener {
     companion object {
         private const val CHANNEL = "ringing.v2"
         private const val NOTIF_ID = 4711
+        const val UI_PREFS = "ui"
+        const val UI_ACCENT = "accent"
         private const val TICK_MS = 200L
         private const val PREFS = "ring"
         private const val CRESCENDO_MS = 30_000L
@@ -414,13 +418,37 @@ class RingService : Service(), SensorEventListener {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
-        val left = fmt(remainingMs)
-        val name = label.ifBlank { "Alarm" }
+        val title = "${label.ifBlank { "Alarm" }} · ${fmt(remainingMs)}"
+        val text = if (moving) "Stop and the alarm will ring again." else "Move to silence the alarm."
+        val done = if (targetMs <= 0) 0 else ((targetMs - remainingMs) * 1000 / targetMs).toInt()
+        // The app's theme colour (sent by the Flutter side). The standard progress bar
+        // ignores it on recent Android, so the body is a small custom layout whose bar
+        // can be tinted directly.
+        val accent = getSharedPreferences(UI_PREFS, MODE_PRIVATE).getInt(UI_ACCENT, 0)
+        if (accent != 0) builder.setColor(accent)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val body = RemoteViews(packageName, R.layout.notification_ring).apply {
+                setTextViewText(R.id.title, title)
+                setTextViewText(R.id.text, text)
+                setProgressBar(R.id.progress, 1000, done, false)
+                if (accent != 0) {
+                    setColorStateList(R.id.progress, "setProgressTintList", ColorStateList.valueOf(accent))
+                    setColorStateList(
+                        R.id.progress, "setProgressBackgroundTintList",
+                        ColorStateList.valueOf((accent and 0x00FFFFFF) or 0x4D000000),
+                    )
+                }
+            }
+            builder.setStyle(Notification.DecoratedCustomViewStyle())
+                .setCustomContentView(body)
+                .setCustomBigContentView(body)
+        } else {
+            builder.setProgress(1000, done, false)
+        }
         return builder
             .setSmallIcon(R.drawable.ic_stat_alarm)
-            .setContentTitle(if (moving) "Keep moving · $left left" else "$name · move to silence it")
-            .setContentText(if (moving) "Stop and the alarm rings again." else "$left of movement left. Countdown paused.")
-            .setProgress(targetMs.toInt(), (targetMs - remainingMs).toInt(), false)
+            .setContentTitle(title)
+            .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_ALARM)
@@ -431,6 +459,6 @@ class RingService : Service(), SensorEventListener {
 
     private fun fmt(ms: Long): String {
         val s = (ms + 999) / 1000
-        return "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60)
+        return "%02d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60)
     }
 }

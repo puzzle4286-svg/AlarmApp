@@ -45,6 +45,10 @@ class NativeAlarms {
   static Future<double> alarmVolume() async =>
       await _methods.invokeMethod<double>('alarmVolume') ?? 1;
 
+  /// Colour for the ringing notification (its progress bar), as ARGB.
+  static Future<void> setNotificationColor(Color c) =>
+      _methods.invokeMethod('setNotificationColor', {'argb': c.toARGB32()});
+
   /// Switches the launcher icon to the style's version (applied when the
   /// app leaves the screen).
   static Future<void> setLauncherIcon(String style) =>
