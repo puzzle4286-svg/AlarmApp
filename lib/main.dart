@@ -1,28 +1,50 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 
-import 'native_alarms.dart';
-import 'screens/home_screen.dart';
+import 'app/settings.dart';
+import 'app/theme/theme.dart';
+import 'screens/shell.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const AlarmApp());
-  NativeAlarms.requestPermissions();
+  final settings = await AppSettings.load();
+  runApp(AlarmApp(settings: settings));
+  if (await Permission.notification.isDenied) {
+    await Permission.notification.request();
+  }
 }
 
 class AlarmApp extends StatelessWidget {
-  const AlarmApp({super.key});
+  const AlarmApp({super.key, required this.settings});
+
+  final AppSettings settings;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'AlarmApp',
-      theme: ThemeData(colorSchemeSeed: Colors.deepOrange, useMaterial3: true),
-      darkTheme: ThemeData(
-        colorSchemeSeed: Colors.deepOrange,
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
-      home: const HomeScreen(),
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        final filter = styleFilter(settings.style);
+        return MaterialApp(
+          title: 'AlarmApp',
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(
+            settings.appearance,
+            settings.accent,
+            style: settings.style,
+          ),
+          scrollBehavior: const MaterialScrollBehavior().copyWith(
+            overscroll: false,
+            dragDevices: PointerDeviceKind.values.toSet(),
+          ),
+          builder: filter == null
+              ? null
+              : (context, child) =>
+                    ColorFiltered(colorFilter: filter, child: child),
+          home: Shell(settings: settings),
+        );
+      },
     );
   }
 }
